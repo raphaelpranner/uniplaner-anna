@@ -76,7 +76,6 @@ export const CONSTANTS = Object.freeze({
     read: { label: 'Gelesen', badge: 'badge-accent' },
     summarized: { label: 'Zusammengefasst', badge: 'badge-success' }
   },
-  // Reihenfolge für UI: Montag bis Sonntag
   WEEKDAY_LABELS: [
     { index: 1, short: 'Mo', label: 'Montag' },
     { index: 2, short: 'Di', label: 'Dienstag' },
@@ -255,7 +254,6 @@ function downloadJsonFile(data, filename) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  // Kurze Verzögerung verhindert abgebrochene Downloads in iPadOS Safari
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
@@ -466,7 +464,7 @@ function openStudyUnitModal(existing = null, preset = {}) {
     .map(
       (mod) =>
         `<option value="${escapeHtml(mod.id)}" ${unit.moduleId === mod.id ? 'selected' : ''}>${escapeHtml(
-          mod.code ? `${mod.code} –${mod.name}` : mod.name
+          mod.code ? `${mod.code} – ${mod.name}` : mod.name
         )}</option>`
     )
     .join('');
@@ -674,4 +672,158 @@ async function navigate(viewName) {
   const target = VIEWS[viewName] ? viewName : 'today';
   currentView = target;
   if (window.location.hash !== `#${target}`) {
-    window.history.replaceState(null, '',
+    window.history.replaceState(null, '', `#${target}`);
+  }
+  await renderCurrentView();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+async function loadSeedData({ replace = false } = {}) {
+  const seed = buildSeedData(todayYmd());
+  if (replace) {
+    await db.importBackup(seed, { mode: 'replace' });
+  } else {
+    await db.importBackup(seed, { mode: 'merge' });
+  }
+  state.selectedSemesterId = seed.semesters[0]?.id || null;
+  await rerender();
+}
+
+const ctx = {
+  state,
+  db,
+  utils,
+  constants: CONSTANTS,
+  reload,
+  rerender,
+  navigate,
+  setHeader,
+  openModal,
+  closeModal,
+  confirm: confirmDialog,
+  toast,
+  applyTheme,
+  openStudyUnitModal,
+  loadSeedData
+};
+
+/* ---------- Service Worker & Update-Banner ---------- */
+
+function showUpdateBanner(worker) {
+  waitingWorker = worker;
+  if (els.updateBanner) {
+    els.updateBanner.hidden = false;
+  }
+}
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (location.protocol !== 'https:' && !isLocal) return;
+
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+
+      if (reg.waiting) {
+        showUpdateBanner(reg.waiting);
+      }
+
+      reg.addEventListener('updatefound', () => {
+        const nextWorker = reg.installing;
+        if (!nextWorker) return;
+        nextWorker.addEventListener('statechange', () => {
+          if (nextWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateBanner(nextWorker);
+          }
+        });
+      });
+
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (swRefreshing) return;
+        swRefreshing = true;
+        window.location.reload();
+      });
+    } catch (err) {
+      console.warn('[SW] Registrierung übersprungen:', err);
+    }
+  });
+
+  els.updateApplyBtn?.addEventListener('click', () => {
+    if (waitingWorker) {
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    } else {
+      window.location.reload();
+    }
+  });
+}
+
+/* ---------- Initialisierung ---------- */
+
+function bindGlobalEvents() {
+  els.navItems.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      navigate(btn.dataset.view);
+    });
+  });
+
+  els.modalRoot.addEventListener('click', (e) => {
+    if (e.target === els.modalRoot) {
+      closeModal('backdrop');
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && els.modalRoot.classList.contains('is-open')) {
+      closeModal('escape');
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    const hashView = window.location.hash.replace(/^#/, '');
+    if (VIEWS[hashView] && hashView !== currentView) {
+      currentView = hashView;
+      renderCurrentView();
+    }
+  });
+
+  window.addEventListener('online', updateConnectionStatus);
+  window.addEventListener('offline', updateConnectionStatus);
+
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener?.('change', () => {
+      if ((state.settings.theme || 'system') === 'system') {
+        applyTheme('system');
+      }
+    });
+  }
+}
+
+async function init() {
+  bindGlobalEvents();
+  updateConnectionStatus();
+
+  const hashView = window.location.hash.replace(/^#/, '');
+  if (VIEWS[hashView]) {
+    currentView = hashView;
+  }
+
+  try {
+    await db.openDB();
+    db.requestPersistentStorage().catch(() => {});
+    await reload();
+    await renderCurrentView();
+    registerServiceWorker();
+  } catch (err) {
+    console.error('[Init-Fehler]', err);
+    els.viewContainer.innerHTML = `
+      <div class="card empty-state">
+        <h3>Lokaler Speicher nicht verfügbar</h3>
+        <p>Bitte prüfe, ob privates Surfen deaktiviert ist, und öffne die App über HTTPS (z. B. GitHub Pages).</p>
+      </div>
+    `;
+  }
+}
+
+init();
