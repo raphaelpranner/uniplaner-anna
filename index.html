@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+  <title>UniPlaner Anna – Studienplaner</title>
+  <meta name="description" content="Semester-, Prüfungs- und Lernplaner für das Psychologie-Studium." />
+
+  <!-- Theme-Farben für Light & Dark Mode -->
+  <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0e141f" media="(prefers-color-scheme: dark)" />
+
+  <!-- Apple / iPadOS PWA-Integration -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="UniPlaner Anna" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+  <!-- Web App Manifest & Icons -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Navigation: links als Sidebar (>= 900 px), unten als Tab-Bar (< 900 px) -->
+    <nav class="app-nav" aria-label="Hauptnavigation">
+      <div class="nav-brand">
+        <span class="nav-brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            <path d="M9 8h7M9 12h5" />
+          </svg>
+        </span>
+        <div class="nav-brand-text">
+          <span class="nav-brand-name">UniPlaner Anna</span>
+          <span class="nav-brand-sub" id="nav-semester-label">V1.0 · Offline-bereit</span>
+        </div>
+      </div>
+
+      <div class="nav-links" role="tablist" aria-label="Bereiche">
+        <button type="button" class="nav-item is-active" data-view="today" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <span class="nav-label">Heute</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="semester">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5" />
+            <path d="M3 10h18M9 4v16" />
+          </svg>
+          <span class="nav-label">Semester</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="planner">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2.5" />
+            <path d="M16 3v4M8 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" />
+          </svg>
+          <span class="nav-label">Lernplan</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="materials">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+            <path d="M8 13h8" />
+          </svg>
+          <span class="nav-label">Unterlagen</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="settings">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09c-.658.003-1.25.396-1.51 1z" />
+          </svg>
+          <span class="nav-label">Backup</span>
+        </button>
+      </div>
+
+      <div class="nav-footer">
+        <span class="status-pill" id="connection-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connection-label">Lokal gespeichert</span>
+        </span>
+      </div>
+    </nav>
+
+    <!-- Hauptbereich -->
+    <div class="app-main">
+      <header class="app-header">
+        <div class="header-titles">
+          <h1 class="page-title" id="page-title">Heute</h1>
+          <p class="page-subtitle" id="page-subtitle">Überblick über anstehende Fristen &amp; Lernpakete</p>
+        </div>
+        <div class="header-actions" id="header-actions"></div>
+      </header>
+
+      <main id="app-view" class="app-view" tabindex="-1">
+        <div class="loading-state" aria-live="polite">
+          <span class="spinner" aria-hidden="true"></span>
+          <p>Lade Studienplaner …</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal / Bottom-Sheet Container -->
+  <div id="modal-root" class="modal-root" aria-hidden="true"></div>
+
+  <!-- Service-Worker Update-Banner -->
+  <div id="update-banner" class="update-banner" role="status" aria-live="polite" hidden>
+    <span>Neue Version verfügbar</span>
+    <button type="button" id="update-apply-btn" class="btn btn-primary btn-sm">Aktualisieren</button>
+  </div>
+
+  <!-- Toast-Meldungen -->
+  <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript-banner">
+      Bitte aktiviere JavaScript, damit UniPlaner Anna deine Semesterdaten lokal speichern und anzeigen kann.
+    </div>
+  </noscript>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
