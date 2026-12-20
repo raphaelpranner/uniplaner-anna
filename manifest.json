@@ -1,0 +1,54 @@
+{
+  "id": "./",
+  "name": "UniPlaner Anna – Studienplaner",
+  "short_name": "UniPlaner Anna",
+  "description": "Semesterplanung, Prüfungstermine, Lernplan und Unterlagen-Ablage für das Psychologie-Studium.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f7fb",
+  "theme_color": "#2563eb",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Heute",
+      "short_name": "Heute",
+      "description": "Heutige Lernpakete und Fristen öffnen",
+      "url": "./#today"
+    },
+    {
+      "name": "Lernplan",
+      "short_name": "Lernplan",
+      "description": "Wochenplan und Neuplanung öffnen",
+      "url": "./#planner"
+    },
+    {
+      "name": "Unterlagen",
+      "short_name": "Unterlagen",
+      "description": "Bibliothek und Skripte öffnen",
+      "url": "./#materials"
+    }
+  ]
+}
