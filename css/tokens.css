@@ -1,0 +1,161 @@
+/* Design-Tokens für UniPlaner Anna V1.0 */
+
+:root {
+  /* Typografie (System-Stack für natives iPadOS/macOS-Gefühl) */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-xs: 0.75rem;     /* 12 px */
+  --text-sm: 0.875rem;    /* 14 px */
+  --text-base: 1rem;      /* 16 px – verhindert Auto-Zoom in iPad Safari */
+  --text-lg: 1.125rem;    /* 18 px */
+  --text-xl: 1.375rem;    /* 22 px */
+  --text-2xl: 1.75rem;    /* 28 px */
+
+  /* Abstände */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Radien */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-pill: 999px;
+
+  /* Layout-Größen */
+  --sidebar-width: 248px;
+  --tabbar-height: 64px;
+  --content-max: 1120px;
+  --tap-min: 44px;
+
+  /* Ebenen */
+  --z-nav: 20;
+  --z-header: 15;
+  --z-banner: 40;
+  --z-modal: 60;
+  --z-toast: 80;
+
+  /* Übergänge */
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+
+  /* Light Mode (Standard) */
+  --bg-app: #f4f7fb;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eaf0f8;
+  --bg-glass: rgba(244, 247, 251, 0.84);
+  --bg-glass-nav: rgba(255, 255, 255, 0.88);
+  --bg-hover: rgba(37, 99, 235, 0.06);
+
+  --border-subtle: #e2e8f2;
+  --border-strong: #c9d5e6;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-on-accent: #ffffff;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #e0ebff;
+  --accent-ring: rgba(37, 99, 235, 0.28);
+
+  --success: #059669;
+  --success-soft: #e3f7ef;
+  --warning: #b45309;
+  --warning-soft: #fef3dc;
+  --danger: #dc2626;
+  --danger-soft: #fee8e8;
+
+  /* Schatten */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 18px 42px rgba(15, 23, 42, 0.16);
+
+  /* Kuratierte Modul-Farben (ruhige Psychologie-Palette) */
+  --mod-blue: #2563eb;
+  --mod-teal: #0d9488;
+  --mod-indigo: #4f46e5;
+  --mod-sky: #0284c7;
+  --mod-emerald: #059669;
+  --mod-amber: #d97706;
+  --mod-rose: #e11d48;
+  --mod-slate: #475569;
+}
+
+/* Automatischer Dark Mode (wenn kein manuelles Light-Theme gesetzt ist) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-app: #0e141f;
+    --bg-surface: #161f2e;
+    --bg-subtle: #1f2b3f;
+    --bg-glass: rgba(14, 20, 31, 0.84);
+    --bg-glass-nav: rgba(22, 31, 46, 0.9);
+    --bg-hover: rgba(96, 165, 250, 0.1);
+
+    --border-subtle: #25334a;
+    --border-strong: #364968;
+
+    --text-primary: #edf2f8;
+    --text-secondary: #b1bfd2;
+    --text-muted: #8496b0;
+    --text-on-accent: #0b1220;
+
+    --accent: #60a5fa;
+    --accent-hover: #93c5fd;
+    --accent-soft: rgba(96, 165, 250, 0.16);
+    --accent-ring: rgba(96, 165, 250, 0.35);
+
+    --success: #34d399;
+    --success-soft: rgba(52, 211, 153, 0.16);
+    --warning: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, 0.16);
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.16);
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 22px 48px rgba(0, 0, 0, 0.52);
+  }
+}
+
+/* Manuell erzwungener Dark Mode */
+:root[data-theme="dark"] {
+  --bg-app: #0e141f;
+  --bg-surface: #161f2e;
+  --bg-subtle: #1f2b3f;
+  --bg-glass: rgba(14, 20, 31, 0.84);
+  --bg-glass-nav: rgba(22, 31, 46, 0.9);
+  --bg-hover: rgba(96, 165, 250, 0.1);
+
+  --border-subtle: #25334a;
+  --border-strong: #364968;
+
+  --text-primary: #edf2f8;
+  --text-secondary: #b1bfd2;
+  --text-muted: #8496b0;
+  --text-on-accent: #0b1220;
+
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-soft: rgba(96, 165, 250, 0.16);
+  --accent-ring: rgba(96, 165, 250, 0.35);
+
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.16);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.16);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 22px 48px rgba(0, 0, 0, 0.52);
+}
