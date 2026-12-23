@@ -1,7 +1,14 @@
 /**
- * UniplanerAnna V1.0 – Ansicht „Lernplan“
- * Wochenbudget, Filterung nach Zeitraum/Modul, Rückstand aufholen & Lernpakete verwalten.
+ * UniplanerAnna V1.1 – Ansicht „Lernplan“
+ * Wochenbudget, Filter, „Auf nächste Woche aufteilen“ (fixe Termine bleiben) & Auto-Planung.
  */
+
+import {
+  planOverdueSpread,
+  planBackwardSchedule,
+  buildUpdatedUnitRecords,
+  getEffectiveMinutes
+} from '../scheduler.js';
 
 let plannerFilter = 'open'; // 'open' | 'week' | 'undated' | 'done'
 let plannerModuleId = '';
@@ -11,9 +18,9 @@ export async function renderPlannerView(container, ctx) {
   const today = utils.todayYmd();
   const modMap = utils.getModuleMap(state.modules);
 
-  // Aktuelle Kalenderwoche (Mo–So) bestimmen
+  // Aktuelle Kalenderwoche (Mo–So)
   const nowObj = new Date();
-  const jsDay = nowObj.getDay(); // 0=So..6=Sa
+  const jsDay = nowObj.getDay();
   const offsetToMon = jsDay === 0 ? -6 : 1 - jsDay;
   const weekStart = utils.addDays(today, offsetToMon);
   const weekEnd = utils.addDays(weekStart, 6);
@@ -23,9 +30,15 @@ export async function renderPlannerView(container, ctx) {
     subtitle: `Woche ${utils.formatShortDateDE(weekStart)} – ${utils.formatShortDateDE(weekEnd)}`,
     actionsHtml:
       state.modules.length > 0
-        ? `<button type="button" class="btn btn-primary btn-sm" id="btn-planner-add">+ Lernpaket</button>`
+        ? `
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-auto-plan">Auto-Plan</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-planner-add">+ Lernpaket</button>
+        `
         : '',
     onBind: (headerEl) => {
+      headerEl.querySelector('#btn-auto-plan')?.addEventListener('click', () => {
+        openBackwardPlanModal(ctx);
+      });
       headerEl.querySelector('#btn-planner-add')?.addEventListener('click', () => {
         ctx.openStudyUnitModal(null, { targetDate: today });
       });
@@ -44,7 +57,6 @@ export async function renderPlannerView(container, ctx) {
     return;
   }
 
-  // Kennzahlen berechnen
   const weeklyBudget = Object.values(state.settings.weeklyMinutes || {}).reduce(
     (sum, m) => sum + (Number(m) || 0),
     0
@@ -86,7 +98,6 @@ export async function renderPlannerView(container, ctx) {
     return (a.title || '').localeCompare(b.title || '');
   });
 
-  // Gruppierung nach Datum
   const groups = new Map();
   filtered.forEach((u) => {
     let key = 'Ohne Termin';
@@ -157,7 +168,7 @@ export async function renderPlannerView(container, ctx) {
                <span style="font-size:var(--text-sm);color:var(--warning);font-weight:600;">
                  ${overdueUnits.length} ${overdueUnits.length === 1 ? 'Paket ist' : 'Pakete sind'} überfällig.
                </span>
-               <button type="button" class="btn btn-secondary btn-sm" id="btn-pull-overdue">Alle auf heute setzen</button>
+               <button type="button" class="btn btn-secondary btn-sm" id="btn-spread-overdue">Auf nächste Woche aufteilen</button>
              </div>`
           : ''
       }
@@ -230,42 +241,349 @@ export async function renderPlannerView(container, ctx) {
     renderPlannerView(container, ctx);
   });
 
-  container.querySelector('#btn-pull-overdue')?.addEventListener('click', async () => {
-    const updates = overdueUnits.map((u) => ({ ...u, targetDate: today }));
-    await db.putMany(db.STORES.STUDY_UNITS, updates);
-    ctx.toast(`${updates.length} überfällige Pakete auf heute gesetzt.`, 'success');
-    await ctx.rerender();
+  container.querySelector('#btn-spread-overdue')?.addEventListener('click', () => {
+    openSpreadPreviewModal(ctx);
   });
 
-  container.addEventListener('click', async (e) => {
-    const actionEl = e.target.closest('[data-action]');
-    if (!actionEl) return;
-    const action = actionEl.dataset.action;
-    const unitId = actionEl.closest('[data-unit-id]')?.dataset.unitId;
-    const unit = state.studyUnits.find((u) => u.id === unitId);
-    if (!unit) return;
-    const mod = modMap.get(unit.moduleId);
+  // Direkte Bindung an die neuen Zeilen-Elemente verhindert doppelte Listener beim Filtern
+  container.querySelectorAll('[data-action]').forEach((actionEl) => {
+    actionEl.addEventListener('click', async () => {
+      const action = actionEl.dataset.action;
+      const unitId = actionEl.closest('[data-unit-id]')?.dataset.unitId;
+      const unit = state.studyUnits.find((u) => u.id === unitId);
+      if (!unit) return;
+      const mod = modMap.get(unit.moduleId);
 
-    if (action === 'edit') {
-      ctx.openStudyUnitModal(unit);
-    } else if (action === 'set-today') {
-      await db.put(db.STORES.STUDY_UNITS, { ...unit, targetDate: today });
-      ctx.toast('Auf heute eingeplant.', 'info');
-      await ctx.rerender();
-    } else if (action === 'toggle') {
-      const nowDone = unit.status !== 'done';
-      const nextReviewDate = nowDone
-        ? utils.computeNextReviewDate(0, today, mod?.examDate, state.settings.reviewIntervals)
-        : null;
-      await db.put(db.STORES.STUDY_UNITS, {
-        ...unit,
-        status: nowDone ? 'done' : 'open',
-        reviewStage: 0,
-        nextReviewDate,
-        completedAt: nowDone ? new Date().toISOString() : null
+      if (action === 'edit') {
+        ctx.openStudyUnitModal(unit);
+      } else if (action === 'set-today') {
+        await db.put(db.STORES.STUDY_UNITS, { ...unit, targetDate: today });
+        ctx.toast('Auf heute eingeplant.', 'info');
+        await ctx.rerender();
+      } else if (action === 'toggle') {
+        const nowDone = unit.status !== 'done';
+        const nextReviewDate = nowDone
+          ? utils.computeNextReviewDate(0, today, mod?.examDate, state.settings.reviewIntervals)
+          : null;
+        await db.put(db.STORES.STUDY_UNITS, {
+          ...unit,
+          status: nowDone ? 'done' : 'open',
+          reviewStage: 0,
+          nextReviewDate,
+          completedAt: nowDone ? new Date().toISOString() : null
+        });
+        ctx.toast(nowDone ? 'Lernpaket erledigt!' : 'Wieder geöffnet.', 'success');
+        await ctx.rerender();
+      }
+    });
+  });
+}
+
+function renderDayPreviewList(days, modMap, utils) {
+  return days
+    .map((day) => {
+      const totalEff = day.fixedMinutes + day.reviewMinutes + day.assignedMinutes;
+      const hasWork = day.assignedUnits.length > 0 || day.fixedUnits.length > 0 || day.reviewCount > 0;
+      const overCap = day.capacity > 0 ? totalEff > day.capacity : totalEff > 0;
+      const pct = day.capacity > 0 ? Math.min(100, Math.round((totalEff / day.capacity) * 100)) : 0;
+
+      return `
+        <div style="padding:var(--space-3);border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-app);">
+          <div class="row-between" style="margin-bottom:${hasWork ? 'var(--space-2)' : '0'};flex-wrap:wrap;">
+            <strong style="font-size:var(--text-sm);">${utils.escapeHtml(utils.formatWeekdayDateDE(day.date))}</strong>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              ${
+                day.capacity === 0 && totalEff === 0
+                  ? '<span class="badge">Freier Tag</span>'
+                  : `<span class="badge ${overCap ? 'badge-danger' : 'badge-success'}">
+                       ~${utils.escapeHtml(utils.formatMinutes(totalEff))} / ${utils.escapeHtml(utils.formatMinutes(day.capacity))}
+                     </span>`
+              }
+            </div>
+          </div>
+          ${
+            day.capacity > 0 && hasWork
+              ? `<div class="progress" style="height:5px;margin-bottom:var(--space-2);">
+                   <div class="progress-fill" style="width:${pct}%;--progress-color:${overCap ? 'var(--danger)' : 'var(--accent)'};"></div>
+                 </div>`
+              : ''
+          }
+          ${
+            !hasWork
+              ? `<p class="muted" style="margin:0;font-size:var(--text-xs);">Keine Aufgaben geplant</p>`
+              : `<div class="stack-sm">
+                   ${day.fixedUnits
+                     .map((u) => {
+                       const mod = modMap.get(u.moduleId);
+                       return `
+                         <div class="row-between" style="font-size:var(--text-xs);color:var(--text-secondary);">
+                           <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">
+                             <span class="module-dot" style="--module-color:${utils.escapeHtml(mod?.color || '#2563eb')}"></span>
+                             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${utils.escapeHtml(u.title)}</span>
+                           </span>
+                           <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+                             <span>${utils.escapeHtml(utils.formatMinutes(u.estMinutes))}</span>
+                             <span class="badge">fix</span>
+                           </span>
+                         </div>
+                       `;
+                     })
+                     .join('')}
+                   ${
+                     day.reviewCount > 0
+                       ? `<div class="row-between" style="font-size:var(--text-xs);color:var(--text-muted);">
+                            <span>${day.reviewCount} fällige ${day.reviewCount === 1 ? 'Wiederholung' : 'Wiederholungen'}</span>
+                            <span>ca. ${day.reviewMinutes} min</span>
+                          </div>`
+                       : ''
+                   }
+                   ${day.assignedUnits
+                     .map((entry) => {
+                       const u = entry.unit;
+                       const mod = modMap.get(u.moduleId);
+                       return `
+                         <div class="row-between" style="font-size:var(--text-xs);">
+                           <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;font-weight:600;">
+                             <span class="module-dot" style="--module-color:${utils.escapeHtml(mod?.color || '#2563eb')}"></span>
+                             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${utils.escapeHtml(u.title)}</span>
+                           </span>
+                           <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
+                             <span>${utils.escapeHtml(utils.formatMinutes(u.estMinutes))}</span>
+                             ${
+                               entry.deadlinePast
+                                 ? '<span class="badge badge-danger">Frist vorbei</span>'
+                                 : entry.deadlineTight
+                                   ? '<span class="badge badge-warning">knapp</span>'
+                                   : '<span class="badge badge-accent">neu</span>'
+                             }
+                           </span>
+                         </div>
+                       `;
+                     })
+                     .join('')}
+                 </div>`
+          }
+        </div>
+      `;
+    })
+    .join('');
+}
+
+/**
+ * Vorschau-Modal für „Auf nächste Woche aufteilen“.
+ */
+function openSpreadPreviewModal(ctx) {
+  const { state, utils, db } = ctx;
+  const today = utils.todayYmd();
+  const modMap = utils.getModuleMap(state.modules);
+  let startOffsetDays = 0; // 0 = ab heute, 1 = ab morgen
+  let currentPlan = null;
+
+  const computeAndRender = (root) => {
+    currentPlan = planOverdueSpread({
+      studyUnits: state.studyUnits,
+      modules: state.modules,
+      deadlines: state.deadlines,
+      settings: state.settings,
+      todayYmd: today,
+      startOffsetDays,
+      windowDays: 7
+    });
+
+    const contentEl = root.querySelector('#spread-preview-content');
+    if (!contentEl) return;
+
+    const freeMin = currentPlan.totalWindowFreeAfterFixed;
+    const reqEff = currentPlan.totalOverdueEffMinutes;
+    const shortfall = Math.max(0, reqEff - freeMin);
+
+    contentEl.innerHTML = `
+      <p class="muted" style="margin:0;font-size:var(--text-xs);">
+        Zeitraum: <strong>${utils.escapeHtml(utils.formatShortDateDE(currentPlan.startDate))} – ${utils.escapeHtml(utils.formatShortDateDE(currentPlan.endDate))}</strong>
+        · ${currentPlan.fixedCount} bereits geplante ${currentPlan.fixedCount === 1 ? 'Aufgabe bleibt' : 'Aufgaben bleiben'} unverändert (fix).
+        Tageswerte rechnen den Schwierigkeitsfaktor (×1,0 / ×1,2 / ×1,4) ein.
+      </p>
+
+      <div style="padding:var(--space-3);border-radius:var(--radius-md);background:${
+        shortfall > 0 ? 'var(--warning-soft)' : 'var(--success-soft)'
+      };color:${shortfall > 0 ? 'var(--warning)' : 'var(--success)'};font-size:var(--text-sm);font-weight:600;">
+        ${
+          shortfall > 0
+            ? `Knappe Woche: ~${utils.escapeHtml(utils.formatMinutes(shortfall))} mehr als freies Budget (${currentPlan.overBudgetDays} ${currentPlan.overBudgetDays === 1 ? 'Tag' : 'Tage'} über Soll).`
+            : `Passt gut: ${currentPlan.totalOverdueCount} Pakete (~${utils.escapeHtml(utils.formatMinutes(reqEff))} gewichtet) passen in ${utils.escapeHtml(utils.formatMinutes(freeMin))} freie Zeit.`
+        }
+      </div>
+
+      <div class="stack-sm">
+        ${renderDayPreviewList(currentPlan.days, modMap, utils)}
+      </div>
+    `;
+  };
+
+  ctx.openModal({
+    title: 'Auf nächste Woche aufteilen',
+    bodyHtml: `
+      <div class="stack-md">
+        <div class="segmented-control" id="spread-start-toggle" role="tablist">
+          <button type="button" data-offset="0" class="is-active">Ab heute (7 Tage)</button>
+          <button type="button" data-offset="1">Ab morgen (7 Tage)</button>
+        </div>
+        <div id="spread-preview-content" class="stack-md"></div>
+      </div>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-secondary" data-modal-close>Abbrechen</button>
+      <button type="button" class="btn btn-primary" id="btn-apply-spread">Aufteilung übernehmen</button>
+    `,
+    onMount: (root) => {
+      computeAndRender(root);
+
+      root.querySelectorAll('#spread-start-toggle [data-offset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          startOffsetDays = Number(btn.dataset.offset) || 0;
+          root.querySelectorAll('#spread-start-toggle [data-offset]').forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+          });
+          computeAndRender(root);
+        });
       });
-      ctx.toast(nowDone ? 'Lernpaket erledigt!' : 'Wieder geöffnet.', 'success');
-      await ctx.rerender();
+
+      root.querySelector('#btn-apply-spread')?.addEventListener('click', async () => {
+        if (!currentPlan || currentPlan.assignments.length === 0) {
+          ctx.closeModal('empty');
+          return;
+        }
+        const updates = buildUpdatedUnitRecords(state.studyUnits, currentPlan.assignments);
+        if (updates.length > 0) {
+          await db.putMany(db.STORES.STUDY_UNITS, updates);
+        }
+        ctx.closeModal('saved');
+        ctx.toast(`${updates.length} überfällige Pakete ausgewogen verteilt.`, 'success');
+        await ctx.rerender();
+      });
+    }
+  });
+}
+
+/**
+ * Vorschau-Modal für die automatische Rückwärtsplanung (V1.2).
+ */
+function openBackwardPlanModal(ctx) {
+  const { state, utils, db } = ctx;
+  const today = utils.todayYmd();
+  const modMap = utils.getModuleMap(state.modules);
+  let scope = 'unplanned'; // 'unplanned' | 'all'
+  let currentPlan = null;
+
+  const computeAndRender = (root) => {
+    currentPlan = planBackwardSchedule({
+      studyUnits: state.studyUnits,
+      modules: state.modules,
+      deadlines: state.deadlines,
+      settings: state.settings,
+      todayYmd: today,
+      scope
+    });
+
+    const contentEl = root.querySelector('#auto-plan-content');
+    const applyBtn = root.querySelector('#btn-apply-auto-plan');
+    if (!contentEl) return;
+
+    if (applyBtn) {
+      applyBtn.disabled = currentPlan.changedCount === 0;
+    }
+
+    if (currentPlan.assignments.length === 0) {
+      contentEl.innerHTML = `
+        <div class="empty-state" style="padding:var(--space-5) var(--space-2);">
+          <p style="margin:0;">Alle offenen Lernpakete haben bereits einen Termin ab heute. Wechsle auf „Alle offenen neu planen“, um komplett neu zu verteilen.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const f = currentPlan.feasibility;
+    const feasibilityHtml =
+      f.totalRequiredEff > 0
+        ? `<div style="padding:var(--space-3);border-radius:var(--radius-md);background:${
+            f.shortfallMinutes > 0 ? 'var(--warning-soft)' : 'var(--success-soft)'
+          };color:${f.shortfallMinutes > 0 ? 'var(--warning)' : 'var(--success)'};font-size:var(--text-sm);">
+             <strong>${
+               f.shortfallMinutes > 0
+                 ? `Achtung: ~${utils.escapeHtml(utils.formatMinutes(f.shortfallMinutes))} zu wenig Netto-Lernzeit vor deinen Fristen.`
+                 : `Machbar! ~${utils.escapeHtml(utils.formatMinutes(f.totalRequiredEff))} Aufwand passen in ${utils.escapeHtml(utils.formatMinutes(f.totalAvailableEff))} verfügbare Netto-Zeit.`
+             }</strong>
+             ${
+               f.items
+                 .filter((it) => it.deficitMinutes > 0)
+                 .map(
+                   (it) => `<div style="margin-top:4px;font-size:var(--text-xs);">
+                     • ${utils.escapeHtml(modMap.get(it.moduleId)?.code || modMap.get(it.moduleId)?.name || 'Modul')} (Frist ${utils.escapeHtml(utils.formatShortDateDE(it.deadlineDate))}, Puffer ${it.bufferDays} T.): ca. +${it.extraMinutesPerDay} min/Tag nötig
+                   </div>`
+                 )
+                 .join('')
+             }
+           </div>`
+        : '';
+
+    const shownDays = currentPlan.days.slice(0, 14);
+    const hiddenDays = currentPlan.days.length - shownDays.length;
+
+    contentEl.innerHTML = `
+      ${feasibilityHtml}
+      <p class="muted" style="margin:0;font-size:var(--text-xs);">
+        <strong>${currentPlan.changedCount}</strong> ${currentPlan.changedCount === 1 ? 'Paket wird' : 'Pakete werden'} neu datiert
+        ${scope === 'unplanned' ? `· ${currentPlan.unchangedCount} bereits geplante Pakete bleiben fix.` : '· vollständige Rückwärtsplanung ab heute.'}
+      </p>
+      <div class="stack-sm">
+        ${renderDayPreviewList(shownDays, modMap, utils)}
+        ${
+          hiddenDays > 0
+            ? `<p class="muted" style="margin:0;font-size:var(--text-xs);text-align:center;">+ ${hiddenDays} weitere geplante Tage (alle im Lernplan sichtbar)</p>`
+            : ''
+        }
+      </div>
+    `;
+  };
+
+  ctx.openModal({
+    title: 'Automatische Rückwärtsplanung',
+    bodyHtml: `
+      <div class="stack-md">
+        <div class="segmented-control" id="auto-scope-toggle" role="tablist">
+          <button type="button" data-scope="unplanned" class="is-active">Nur ohne Termin &amp; überfällig</button>
+          <button type="button" data-scope="all">Alle offenen neu planen</button>
+        </div>
+        <div id="auto-plan-content" class="stack-md"></div>
+      </div>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-secondary" data-modal-close>Abbrechen</button>
+      <button type="button" class="btn btn-primary" id="btn-apply-auto-plan">Lernplan übernehmen</button>
+    `,
+    onMount: (root) => {
+      computeAndRender(root);
+
+      root.querySelectorAll('#auto-scope-toggle [data-scope]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          scope = btn.dataset.scope;
+          root.querySelectorAll('#auto-scope-toggle [data-scope]').forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+          });
+          computeAndRender(root);
+        });
+      });
+
+      root.querySelector('#btn-apply-auto-plan')?.addEventListener('click', async () => {
+        if (!currentPlan || currentPlan.assignments.length === 0) return;
+        const updates = buildUpdatedUnitRecords(state.studyUnits, currentPlan.assignments);
+        if (updates.length > 0) {
+          await db.putMany(db.STORES.STUDY_UNITS, updates);
+        }
+        ctx.closeModal('saved');
+        ctx.toast(`${updates.length} Lernpakete automatisch eingeplant.`, 'success');
+        await ctx.rerender();
+      });
     }
   });
 }
