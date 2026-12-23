@@ -1,5 +1,5 @@
 /* PsychoPlan Service Worker */
-const CACHE_VERSION = 'uniplaner anna-v1.0.0';
+const CACHE_VERSION = 'uniplaner-anna-v1.1.0';
 const CACHE_NAME = `uniplaner-anna-static-${CACHE_VERSION}`;
 
 const APP_SHELL_FILES = [
@@ -8,7 +8,9 @@ const APP_SHELL_FILES = [
   './manifest.json',
   './css/tokens.css',
   './css/app.css',
-  './js/db.js',
+  './js/db.js',  
+  './js/scheduler.js',
+  './js/ics.js',
   './js/app.js',
   './js/seed.js',
   './js/views/today.js',
