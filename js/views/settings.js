@@ -1,7 +1,9 @@
 /**
- * UniplanerAnna V1.0 – Ansicht „Einstellungen & Backup“
- * Design, Lernzeiten, JSON-Backup/-Restore, Speicherstatus & Testdaten.
+ * UniplanerAnna V1.1 – Ansicht „Einstellungen & Backup“
+ * Design, Lernzeiten, JSON-Backup/-Restore, Apple-Kalender-Export (.ics), Speicherstatus & Testdaten.
  */
+
+import { buildCalendarIcs, downloadIcsFile } from '../ics.js';
 
 export async function renderSettingsView(container, ctx) {
   const { state, utils, constants, db } = ctx;
@@ -89,6 +91,46 @@ export async function renderSettingsView(container, ctx) {
     <section class="card">
       <div class="card-header">
         <div>
+          <h2 class="card-title">Apple-Kalender-Export (.ics)</h2>
+          <p class="card-subtitle">Prüfungen &amp; Abgaben mit Erinnerung in die Kalender-App übernehmen</p>
+        </div>
+        <span class="badge badge-accent" id="ics-count-badge">0 Termine</span>
+      </div>
+
+      <div class="stack-md">
+        <div class="field">
+          <label class="field-label" for="ics-reminder-select">Erinnerung</label>
+          <select class="select" id="ics-reminder-select">
+            <option value="7,1" selected>7 Tage &amp; 1 Tag vorher</option>
+            <option value="3,1">3 Tage &amp; 1 Tag vorher</option>
+            <option value="1">Nur 1 Tag vorher</option>
+            <option value="">Ohne Erinnerung</option>
+          </select>
+        </div>
+
+        <div class="stack-sm">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:var(--text-sm);">
+            <input type="checkbox" id="ics-only-future" checked style="width:20px;height:20px;accent-color:var(--accent);" />
+            <span>Nur offene &amp; zukünftige Termine exportieren</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:var(--text-sm);">
+            <input type="checkbox" id="ics-include-units" style="width:20px;height:20px;accent-color:var(--accent);" />
+            <span>Geplante Lernpakete ebenfalls exportieren</span>
+          </label>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;">
+          <button type="button" class="btn btn-primary" id="btn-export-ics">Kalenderdatei (.ics) herunterladen</button>
+        </div>
+        <span class="field-hint">
+          Tipp fürs iPad: Tippe nach dem Download auf die `.ics`-Datei (oder öffne sie in der Dateien-App), um alle Termine samt Erinnerungen in die Apple-Kalender-App zu übernehmen. Bei erneutem Export werden bestehende Termine aktualisiert statt verdoppelt.
+        </span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
           <h2 class="card-title">Backup &amp; Wiederherstellung</h2>
           <p class="card-subtitle">
             Letztes Backup: <strong>${utils.escapeHtml(utils.formatDateTimeDE(s.lastBackupAt))}</strong>
@@ -125,7 +167,7 @@ export async function renderSettingsView(container, ctx) {
       <div class="card-header">
         <div>
           <h2 class="card-title">Speicherstatus &amp; App-Info</h2>
-          <p class="card-subtitle">UniplanerAnna V1.0 · Zero-Build Offline PWA</p>
+          <p class="card-subtitle">UniplanerAnna V1.1 · Zero-Build Offline PWA</p>
         </div>
         <span class="badge ${stats.storage.persisted ? 'badge-success' : ''}">
           ${stats.storage.persisted ? 'Dauerhaft geschützt' : 'Standard-Speicher'}
@@ -209,6 +251,53 @@ export async function renderSettingsView(container, ctx) {
 
     ctx.toast('Lernzeiten und Regeln gespeichert.', 'success');
     await ctx.rerender();
+  });
+
+  // Apple-Kalender-Export (.ics)
+  const buildCurrentIcs = () => {
+    const reminderRaw = container.querySelector('#ics-reminder-select')?.value || '';
+    const reminderDays = reminderRaw
+      ? reminderRaw
+          .split(',')
+          .map((n) => Number(n.trim()))
+          .filter((n) => Number.isFinite(n) && n > 0)
+      : [];
+    const onlyOpenAndFuture = Boolean(container.querySelector('#ics-only-future')?.checked);
+    const includeStudyUnits = Boolean(container.querySelector('#ics-include-units')?.checked);
+
+    return buildCalendarIcs({
+      modules: state.modules,
+      deadlines: state.deadlines,
+      studyUnits: state.studyUnits,
+      todayYmd: utils.todayYmd(),
+      onlyOpenAndFuture,
+      includeStudyUnits,
+      reminderDays,
+      examTypes: constants.EXAM_TYPES,
+      deadlineTypes: constants.DEADLINE_TYPES
+    });
+  };
+
+  const refreshIcsCount = () => {
+    const badge = container.querySelector('#ics-count-badge');
+    if (!badge) return;
+    const { eventCount } = buildCurrentIcs();
+    badge.textContent = eventCount === 1 ? '1 Termin' : `${eventCount} Termine`;
+  };
+
+  refreshIcsCount();
+  container.querySelector('#ics-only-future')?.addEventListener('change', refreshIcsCount);
+  container.querySelector('#ics-include-units')?.addEventListener('change', refreshIcsCount);
+  container.querySelector('#ics-reminder-select')?.addEventListener('change', refreshIcsCount);
+
+  container.querySelector('#btn-export-ics')?.addEventListener('click', () => {
+    const { icsContent, eventCount, filename } = buildCurrentIcs();
+    if (eventCount === 0) {
+      ctx.toast('Keine passenden Termine für den Export gefunden.', 'info');
+      return;
+    }
+    downloadIcsFile(icsContent, filename);
+    ctx.toast(`${eventCount} ${eventCount === 1 ? 'Termin' : 'Termine'} als .ics exportiert.`, 'success');
   });
 
   // JSON-Export
