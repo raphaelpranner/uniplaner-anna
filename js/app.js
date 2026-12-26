@@ -622,7 +622,7 @@ async function reload() {
 
   const activeSem = getActiveSemester(state.semesters);
   if (els.navSemesterLabel) {
-    els.navSemesterLabel.textContent = activeSem ? `${activeSem.name} · V1.0` : 'V1.0 · Offline-bereit';
+    els.navSemesterLabel.textContent = activeSem ? `${activeSem.name} · V1.1` : 'V1.1 · Offline-bereit';
   }
 
   return state;
@@ -721,33 +721,40 @@ function registerServiceWorker() {
   const isLocal = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if (location.protocol !== 'https:' && !isLocal) return;
 
-  window.addEventListener('load', async () => {
-    try {
-      const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+const setupSW = async () => {
+  try {
+    const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
 
-      if (reg.waiting) {
-        showUpdateBanner(reg.waiting);
-      }
-
-      reg.addEventListener('updatefound', () => {
-        const nextWorker = reg.installing;
-        if (!nextWorker) return;
-        nextWorker.addEventListener('statechange', () => {
-          if (nextWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            showUpdateBanner(nextWorker);
-          }
-        });
-      });
-
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (swRefreshing) return;
-        swRefreshing = true;
-        window.location.reload();
-      });
-    } catch (err) {
-      console.warn('[SW] Registrierung übersprungen:', err);
+    if (reg.waiting) {
+      showUpdateBanner(reg.waiting);
     }
-  });
+
+    reg.addEventListener('updatefound', () => {
+      const nextWorker = reg.installing;
+      if (!nextWorker) return;
+      nextWorker.addEventListener('statechange', () => {
+        if (nextWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdateBanner(nextWorker);
+        }
+      });
+    });
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (swRefreshing) return;
+      swRefreshing = true;
+      window.location.reload();
+    });
+  } catch (err) {
+    console.warn('[SW] Registrierung übersprungen:', err);
+  }
+};
+
+if (document.readyState === 'complete') {
+  setupSW();
+} else {
+  window.addEventListener('load', setupSW);
+}
+
 
   els.updateApplyBtn?.addEventListener('click', () => {
     if (waitingWorker) {
