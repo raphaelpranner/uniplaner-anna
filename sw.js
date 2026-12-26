@@ -1,5 +1,5 @@
 /* PsychoPlan Service Worker */
-const CACHE_VERSION = 'uniplaner-anna-v1.1.2';
+const CACHE_VERSION = 'uniplaner-anna-v1.1.3';
 const CACHE_NAME = `uniplaner-anna-static-${CACHE_VERSION}`;
 
 const APP_SHELL_FILES = [
