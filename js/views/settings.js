@@ -3,7 +3,7 @@
  * Design, Lernzeiten, JSON-Backup/-Restore, Apple-Kalender-Export (.ics), Speicherstatus & Testdaten.
  */
 
-import { buildCalendarIcs, downloadIcsFile } from ../ics.js;
+import { buildCalendarIcs, downloadIcsFile } from '../ics.js';
 
 export async function renderSettingsView(container, ctx) {
   const { state, utils, constants, db } = ctx;
@@ -123,7 +123,7 @@ export async function renderSettingsView(container, ctx) {
           <button type="button" class="btn btn-primary" id="btn-export-ics">Kalenderdatei (.ics) herunterladen</button>
         </div>
         <span class="field-hint">
-          Tipp fürs iPad: Tippe nach dem Download auf die `.ics`-Datei (oder öffne sie in der Dateien-App), um alle Termine samt Erinnerungen in die Apple-Kalender-App zu übernehmen. Bei erneutem Export werden bestehende Termine aktualisiert statt verdoppelt.
+          Tipp fürs iPad: Tippe nach dem Download auf die .ics-Datei (oder öffne sie in der Dateien-App), um alle Termine samt Erinnerungen in die Apple-Kalender-App zu übernehmen. Bei erneutem Export werden bestehende Termine aktualisiert statt verdoppelt.
         </span>
       </div>
     </section>
