@@ -131,56 +131,7 @@
     </div>
   </noscript>
 
-    <script type="module">
-    (async () => {
-      const box = document.getElementById('app-view');
-      const showError = (title, detail) => {
-        if (!box) return;
-        box.textContent = '';
-        const card = document.createElement('div');
-        card.className = 'card';
-        const h = document.createElement('h3');
-        h.textContent = title;
-        const p = document.createElement('p');
-        p.style.wordBreak = 'break-word';
-        p.textContent = detail;
-        card.append(h, p);
-        box.appendChild(card);
-      };
-
-      const files = [
-        './js/db.js',
-        './js/seed.js',
-        './js/views/today.js',
-        './js/views/semester.js',
-        './js/views/planner.js',
-        './js/views/materials.js',
-        './js/views/settings.js',
-        './js/app.js'
-      ];
-
-      for (const file of files) {
-        try {
-          await import(file);
-        } catch (err) {
-          showError(
-            'Fehler in Datei: ' + file,
-            String(err && err.message ? err.message : err)
-          );
-          return;
-        }
-      }
-
-      window.setTimeout(() => {
-        if (box && box.querySelector('.loading-state')) {
-          showError(
-            'Alle 8 Dateien geladen – Start blockiert',
-            'Prüfe, ob privates/Inkognito-Surfen deaktiviert ist, und teste die Seite direkt in Safari.'
-          );
-        }
-      }, 5000);
-    })();
-  </script>
+  <script type="module" src="./js/app.js"></script>
 
 </body>
 </html>
