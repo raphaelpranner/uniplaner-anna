@@ -3,7 +3,7 @@
  * Design, Lernzeiten, JSON-Backup/-Restore, Apple-Kalender-Export (.ics), Speicherstatus & Testdaten.
  */
 
-import { buildCalendarIcs, downloadIcsFile } from '../ics.js';
+import { buildCalendarIcs, downloadIcsFile } from ../ics.js;
 
 export async function renderSettingsView(container, ctx) {
   const { state, utils, constants, db } = ctx;
